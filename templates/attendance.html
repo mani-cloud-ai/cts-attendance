@@ -1,0 +1,318 @@
+{% extends "base.html" %}
+
+{% block title %}Mark Attendance - Tamil School Attendance{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Attendance checkbox styling */
+    .attendance-checkbox {
+        transition: all 0.3s ease;
+        background-color: white;
+    }
+    
+    .attendance-checkbox:hover {
+        background-color: #f8f9fa;
+        box-shadow: 0 2px 8px rgba(13, 110, 253, 0.15);
+        transform: translateY(-2px);
+    }
+    
+    .attendance-checkbox input[type="checkbox"]:checked ~ label {
+        color: var(--bs-primary);
+    }
+    
+    .attendance-checkbox:has(input[type="checkbox"]:checked),
+    .attendance-checkbox.checked {
+        background-color: rgba(13, 110, 253, 0.05);
+        border-color: var(--bs-primary) !important;
+        border-width: 2px;
+    }
+    
+    /* Ensure proper spacing */
+    .attendance-checkbox {
+        margin-bottom: 0;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="mb-0"><i class="bi bi-pencil-square me-2"></i>Mark Attendance</h2>
+</div>
+
+{% if not classes %}
+<div class="card">
+    <div class="card-body">
+        <div class="alert alert-info mb-0">
+            <i class="bi bi-info-circle me-2"></i>No classes available yet. Please ask an admin to add classes first.
+        </div>
+    </div>
+</div>
+{% else %}
+
+<form method="POST" action="{{ url_for('attendance') }}">
+    <!-- Selection Card -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <i class="bi bi-calendar3 me-2"></i>Select Class & Date
+        </div>
+        <div class="card-body">
+            <div class="row g-2">
+                {% if is_admin %}
+                <div class="col-12 col-md-6">
+                    <label for="class_select" class="form-label">Class</label>
+                    <select class="form-select form-select-sm" id="class_select" name="class" onchange="updateClass()">
+                        {% for class_name, class_id in class_options.items() %}
+                        <option value="{{ class_name }}" {% if selected_class_id == class_id %}selected{% endif %}>
+                            {{ class_name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <input type="hidden" name="class_id" value="{{ selected_class_id }}">
+                </div>
+                <div class="col-12 col-md-6">
+                    <label for="attendance_date_select" class="form-label">Attendance Friday</label>
+                    <select class="form-select form-select-sm" 
+                           id="attendance_date_select" 
+                           name="attendance_date" 
+                           required
+                           onchange="handleDateChange()">
+                        {% for friday in all_fridays %}
+                        <option value="{{ friday.isoformat() }}" {% if attendance_date == friday %}selected{% endif %}>
+                            {{ friday.strftime('%b %d, %Y') }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                    <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">
+                        <i class="bi bi-calendar-check me-1"></i>Past Fridays only
+                    </small>
+                    <div id="date-alert"></div>
+                </div>
+                {% else %}
+                <div class="col-12">
+                    <div class="alert alert-primary mb-0">
+                        <i class="bi bi-info-circle me-2"></i>Recording attendance for <strong>{{ selected_class_name }}</strong>
+                    </div>
+                    {% if today.weekday() != 4 %}
+                    <div class="alert alert-warning mt-2 mb-0">
+                        <i class="bi bi-exclamation-triangle me-2"></i>Attendance can only be recorded on Fridays. Please contact an admin for adjustments.
+                    </div>
+                    {% else %}
+                    <div class="alert alert-info mt-2 mb-0">
+                        <i class="bi bi-calendar-check me-2"></i>Attendance date locked to {{ attendance_date.strftime('%B %d, %Y') }}
+                    </div>
+                    {% endif %}
+                </div>
+                <input type="hidden" name="class_id" value="{{ selected_class_id }}">
+                <input type="hidden" name="attendance_date" value="{{ attendance_date.isoformat() }}">
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    {% if students or volunteers %}
+    {% if existing_status_map %}
+    <div class="alert alert-info">
+        <i class="bi bi-info-circle me-2"></i>Previous attendance found for this date ({{ date_str }}). Checkboxes are pre-filled and can be updated.
+    </div>
+    {% endif %}
+
+    <!-- Students Card -->
+    {% if students %}
+    <div class="card mb-4">
+        <div class="card-header">
+            <i class="bi bi-people me-2"></i>Students
+        </div>
+        <div class="card-body">
+            <p class="text-muted mb-3">
+                <i class="bi bi-check-circle-fill text-success me-1"></i>Checked = Present | 
+                <i class="bi bi-x-circle text-danger me-1"></i>Unchecked = Absent
+            </p>
+            <div class="row g-3">
+                {% for student in students %}
+                <div class="col-6 col-md-4 col-lg-3 col-xl-2">
+                    <div class="form-check p-3 border border-primary rounded attendance-checkbox">
+                        <input class="form-check-input" type="checkbox" 
+                               id="student_{{ student.id }}" 
+                               name="student_{{ student.id }}"
+                               {% if existing_status_map.get(('student', student.id), 'absent') == 'present' %}checked{% endif %}>
+                        <label class="form-check-label w-100" for="student_{{ student.id }}" style="font-size: 0.9rem;">
+                            <strong>{{ student.first_name }} {{ student.last_name }}</strong>
+                        </label>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Volunteers Card -->
+    {% if volunteers %}
+    <div class="card mb-4">
+        <div class="card-header">
+            <i class="bi bi-person-badge me-2"></i>Volunteers
+        </div>
+        <div class="card-body">
+            <p class="text-muted mb-3">
+                <i class="bi bi-check-circle-fill text-success me-1"></i>Checked = Present | 
+                <i class="bi bi-x-circle text-danger me-1"></i>Unchecked = Absent
+            </p>
+            <div class="row g-3">
+                {% for volunteer in volunteers %}
+                <div class="col-6 col-md-4 col-lg-3 col-xl-2">
+                    <div class="form-check p-3 border border-primary rounded attendance-checkbox">
+                        <input class="form-check-input" type="checkbox" 
+                               id="volunteer_{{ volunteer.id }}" 
+                               name="volunteer_{{ volunteer.id }}"
+                               {% if existing_status_map.get(('volunteer', volunteer.id), 'absent') == 'present' %}checked{% endif %}>
+                        <label class="form-check-label w-100" for="volunteer_{{ volunteer.id }}" style="font-size: 0.9rem;">
+                            <strong>{{ volunteer.first_name }} {{ volunteer.last_name }}</strong>
+                        </label>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Submit Button -->
+    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+        <button type="submit" class="btn btn-success btn-lg">
+            <i class="bi bi-save me-2"></i>Save Attendance
+        </button>
+    </div>
+    {% else %}
+    <div class="card">
+        <div class="card-body">
+            <div class="alert alert-info mb-0">
+                <i class="bi bi-info-circle me-2"></i>No students or volunteers found for this class yet.
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</form>
+
+{% endif %}
+
+<script>
+// List of all available Fridays (past Fridays only)
+const availableFridays = [
+    {% for friday in all_fridays %}
+    "{{ friday.isoformat() }}",
+    {% endfor %}
+];
+
+function updateClass() {
+    const classSelect = document.getElementById('class_select');
+    const selectedClass = classSelect.value;
+    const dateSelect = document.getElementById('attendance_date_select');
+    const currentDate = dateSelect ? dateSelect.value : '';
+    window.location.href = "{{ url_for('attendance') }}?class=" + encodeURIComponent(selectedClass) + "&date=" + currentDate;
+}
+
+function handleDateChange() {
+    const dateSelect = document.getElementById('attendance_date_select');
+    if (!dateSelect || !dateSelect.value) {
+        return;
+    }
+    
+    const selectedDate = dateSelect.value;
+    
+    // Since we're using a select with only Fridays, the date is always valid
+    // Just reload the page with the new date
+    removeDateAlert();
+    reloadWithNewDate(selectedDate);
+}
+
+function reloadWithNewDate(dateStr) {
+    const classSelect = document.getElementById('class_select');
+    const selectedClass = classSelect ? classSelect.value : '';
+    window.location.href = "{{ url_for('attendance') }}?class=" + encodeURIComponent(selectedClass) + "&date=" + dateStr;
+}
+
+function showDateAlert(message) {
+    removeDateAlert();
+    const datePicker = document.getElementById('attendance_date_picker');
+    const datePickerContainer = datePicker ? datePicker.closest('.col-md-6') : null;
+    if (datePickerContainer) {
+        const alertDiv = document.createElement('div');
+        alertDiv.id = 'date-alert';
+        alertDiv.className = 'alert alert-info alert-dismissible fade show mt-2';
+        alertDiv.innerHTML = '<i class="bi bi-info-circle me-2"></i>' + message + 
+            '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+        datePickerContainer.appendChild(alertDiv);
+    }
+}
+
+function removeDateAlert() {
+    const alertDiv = document.getElementById('date-alert');
+    if (alertDiv) {
+        alertDiv.remove();
+    }
+}
+
+
+function validateFridayDate() {
+    // This function is called on form submit to ensure valid date
+    // Since we're using a select dropdown with only Fridays, validation is not needed
+    // But we keep it for safety
+    const dateSelect = document.getElementById('attendance_date_select');
+    if (!dateSelect || !dateSelect.value) {
+        return false; // Required field
+    }
+    
+    const selectedDate = dateSelect.value;
+    
+    // Verify it's in the available Fridays list
+    if (!availableFridays.includes(selectedDate)) {
+        return false;
+    }
+    
+    return true;
+}
+
+// Initialize date select dropdown and checkbox styling
+document.addEventListener('DOMContentLoaded', function() {
+    const dateSelect = document.getElementById('attendance_date_select');
+    if (dateSelect) {
+        // Validate on form submit
+        const form = dateSelect.closest('form');
+        if (form) {
+            form.addEventListener('submit', function(e) {
+                if (!validateFridayDate()) {
+                    e.preventDefault();
+                    return false;
+                }
+            });
+        }
+    }
+    
+    // Update checkbox border styling when checked/unchecked
+    const checkboxes = document.querySelectorAll('.attendance-checkbox input[type="checkbox"]');
+    checkboxes.forEach(checkbox => {
+        // Set initial state
+        updateCheckboxBorder(checkbox);
+        
+        // Update on change
+        checkbox.addEventListener('change', function() {
+            updateCheckboxBorder(this);
+        });
+    });
+});
+
+function updateCheckboxBorder(checkbox) {
+    const container = checkbox.closest('.attendance-checkbox');
+    if (checkbox.checked) {
+        container.classList.add('checked');
+        container.style.borderWidth = '2px';
+        container.style.backgroundColor = 'rgba(13, 110, 253, 0.05)';
+    } else {
+        container.classList.remove('checked');
+        container.style.borderWidth = '1px';
+        container.style.backgroundColor = 'white';
+    }
+}
+</script>
+{% endblock %}
+

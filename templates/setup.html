@@ -1,0 +1,1383 @@
+{% extends "base.html" %}
+
+{% block title %}Setup & Configuration - Tamil School Attendance{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Compact table styling for setup page */
+    .table-responsive {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    
+    /* Ensure tables are scrollable on mobile */
+    @media (max-width: 768px) {
+        .table-responsive {
+            display: block;
+            width: 100%;
+            overflow-x: auto;
+        }
+        
+        .table {
+            min-width: 600px;
+        }
+        
+        /* Make action buttons stack better on mobile */
+        .table td:last-child {
+            min-width: 80px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="mb-0"><i class="bi bi-gear me-2"></i>Setup & Configuration</h2>
+</div>
+
+<ul class="nav nav-tabs mb-4">
+    <li class="nav-item">
+        <a class="nav-link {% if tab == 'classes' %}active{% endif %}" href="{{ url_for('setup', tab='classes') }}">
+            <i class="bi bi-book me-1"></i>Classes
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if tab == 'teachers' %}active{% endif %}" href="{{ url_for('setup', tab='teachers') }}">
+            <i class="bi bi-person-vcard me-1"></i>Teachers
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if tab == 'students' %}active{% endif %}" href="{{ url_for('setup', tab='students') }}">
+            <i class="bi bi-people me-1"></i>Students
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if tab == 'volunteers' %}active{% endif %}" href="{{ url_for('setup', tab='volunteers') }}">
+            <i class="bi bi-heart me-1"></i>Volunteers
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if tab == 'users' %}active{% endif %}" href="{{ url_for('setup', tab='users') }}">
+            <i class="bi bi-person-circle me-1"></i>Users
+        </a>
+    </li>
+    {% if show_maintenance %}
+    <li class="nav-item">
+        <a class="nav-link {% if tab == 'maintenance' %}active{% endif %}" href="{{ url_for('setup', tab='maintenance') }}">
+            <i class="bi bi-tools me-1"></i>Maintenance
+        </a>
+    </li>
+    {% endif %}
+</ul>
+
+<!-- Classes Tab -->
+{% if tab == 'classes' %}
+<!-- Existing Classes Card -->
+<div class="card mb-4">
+    <div class="card-header">
+        <i class="bi bi-list-ul me-2"></i>Classes
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Description</th>
+                        <th>Schedule</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Add New Row -->
+                    <tr id="class_row_new" class="table-info">
+                        <td><span class="badge bg-info">New</span></td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm" name="name" placeholder="Name" required>
+                        </td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm" name="description" placeholder="Description">
+                        </td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm" name="schedule" placeholder="Schedule">
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-success" onclick="addClass()" title="Add">
+                                <i class="bi bi-plus-lg"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="clearNewClass()" title="Clear">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% if classes %}
+                    {% for class in classes %}
+                    <tr id="class_row_{{ class.id }}">
+                        <td><span class="badge bg-secondary">{{ class.id }}</span></td>
+                        <td>
+                            <span class="view-mode" data-field="name"><strong>{{ class.name }}</strong></span>
+                            <input type="text" class="form-control form-control-sm edit-mode d-none" name="name" value="{{ class.name }}" required>
+                        </td>
+                        <td>
+                            <span class="view-mode" data-field="description">{{ class.description or '-' }}</span>
+                            <input type="text" class="form-control form-control-sm edit-mode d-none" name="description" value="{{ class.description or '' }}">
+                        </td>
+                        <td>
+                            <span class="view-mode" data-field="schedule">{{ class.schedule or '-' }}</span>
+                            <input type="text" class="form-control form-control-sm edit-mode d-none" name="schedule" value="{{ class.schedule or '' }}">
+                        </td>
+                        <td>
+                            <div class="view-mode">
+                                <button type="button" class="btn btn-sm btn-primary" onclick="editClass({{ class.id }})" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('class', {{ class.id }}, '{{ class.name|replace("'", "\\'") }}')" title="Delete">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                                <form id="delete_class_{{ class.id }}" method="POST" action="{{ url_for('delete_class_route', class_id=class.id) }}" style="display:none;"></form>
+                            </div>
+                            <div class="edit-mode d-none">
+                                <button type="button" class="btn btn-sm btn-success" onclick="saveClass({{ class.id }})" title="Save">
+                                    <i class="bi bi-check-lg"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-secondary" onclick="cancelEditClass({{ class.id }})" title="Cancel">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Teachers Tab -->
+{% if tab == 'teachers' %}
+<!-- Existing Teachers Card -->
+<div class="card mb-4">
+    <div class="card-header">
+        <i class="bi bi-list-ul me-2"></i>Teachers
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>First Name</th>
+                        <th>Last Name</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>Class</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Add New Row -->
+                    <tr id="teacher_row_new" class="table-info">
+                        <td><span class="badge bg-info">New</span></td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm" name="first_name" placeholder="First" required>
+                        </td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm" name="last_name" placeholder="Last" required>
+                        </td>
+                        <td>
+                            <input type="email" class="form-control form-control-sm" name="email" placeholder="Email">
+                        </td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm" name="phone" placeholder="Phone">
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm" name="class_id">
+                                <option value="">Unassigned</option>
+                                {% for class_name, class_id in class_options.items() %}
+                                <option value="{{ class_id }}">{{ class_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-success" onclick="addTeacher()" title="Add">
+                                <i class="bi bi-plus-lg"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="clearNewTeacher()" title="Clear">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% if teachers %}
+                    {% for teacher in teachers %}
+                    <tr id="teacher_row_{{ teacher.id }}">
+                        <td><span class="badge bg-secondary">{{ teacher.id }}</span></td>
+                        <td>
+                            <span class="view-mode"><strong>{{ teacher.first_name }}</strong></span>
+                            <input type="text" class="form-control form-control-sm edit-mode d-none" name="first_name" value="{{ teacher.first_name }}" required>
+                        </td>
+                        <td>
+                            <span class="view-mode"><strong>{{ teacher.last_name }}</strong></span>
+                            <input type="text" class="form-control form-control-sm edit-mode d-none" name="last_name" value="{{ teacher.last_name }}" required>
+                        </td>
+                        <td>
+                            <span class="view-mode">{{ teacher.email or '-' }}</span>
+                            <input type="email" class="form-control form-control-sm edit-mode d-none" name="email" value="{{ teacher.email or '' }}">
+                        </td>
+                        <td>
+                            <span class="view-mode">{{ teacher.phone or '-' }}</span>
+                            <input type="text" class="form-control form-control-sm edit-mode d-none" name="phone" value="{{ teacher.phone or '' }}">
+                        </td>
+                        <td>
+                            <span class="view-mode">
+                                {% if teacher.class_name %}
+                                <span class="badge bg-primary">{{ teacher.class_name }}</span>
+                                {% else %}
+                                <span class="badge bg-secondary">Unassigned</span>
+                                {% endif %}
+                            </span>
+                            <select class="form-select form-select-sm edit-mode d-none" name="class_id">
+                                <option value="" {% if not teacher.class_id %}selected{% endif %}>Unassigned</option>
+                                {% for class_name, class_id in class_options.items() %}
+                                <option value="{{ class_id }}" {% if teacher.class_id == class_id %}selected{% endif %}>{{ class_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td>
+                            <div class="view-mode">
+                                <button type="button" class="btn btn-sm btn-primary" onclick="editTeacher({{ teacher.id }})" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('teacher', {{ teacher.id }}, '{{ teacher.first_name }} {{ teacher.last_name }}')" title="Delete">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                                <form id="delete_teacher_{{ teacher.id }}" method="POST" action="{{ url_for('delete_teacher_route', teacher_id=teacher.id) }}" style="display:none;"></form>
+                            </div>
+                            <div class="edit-mode d-none">
+                                <button type="button" class="btn btn-sm btn-success" onclick="saveTeacher({{ teacher.id }})" title="Save">
+                                    <i class="bi bi-check-lg"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-secondary" onclick="cancelEditTeacher({{ teacher.id }})" title="Cancel">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Students Tab -->
+{% if tab == 'students' %}
+<!-- Existing Students Card -->
+<div class="card mb-4">
+    <div class="card-header">
+        <i class="bi bi-list-ul me-2"></i>Students
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>First Name</th>
+                        <th>Last Name</th>
+                        <th>Tamil Name</th>
+                        <th>Class</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Add New Row -->
+                    <tr id="student_row_new" class="table-info">
+                        <td><span class="badge bg-info">New</span></td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm" name="first_name" placeholder="First" required>
+                        </td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm" name="last_name" placeholder="Last" required>
+                        </td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm" name="tamil_name" placeholder="Tamil">
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm" name="class_id" required>
+                                <option value="">Class</option>
+                                {% for class_name, class_id in class_options.items() %}
+                                <option value="{{ class_id }}">{{ class_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm" name="status">
+                                <option value="active">Active</option>
+                                <option value="inactive">Inactive</option>
+                            </select>
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-success" onclick="addStudent()" title="Add">
+                                <i class="bi bi-plus-lg"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="clearNewStudent()" title="Clear">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% if students %}
+                    {% for student in students %}
+                    <tr id="student_row_{{ student.id }}">
+                        <td><span class="badge bg-secondary">{{ student.id }}</span></td>
+                        <td>
+                            <span class="view-mode"><strong>{{ student.first_name }}</strong></span>
+                            <input type="text" class="form-control form-control-sm edit-mode d-none" name="first_name" value="{{ student.first_name }}" required>
+                        </td>
+                        <td>
+                            <span class="view-mode"><strong>{{ student.last_name }}</strong></span>
+                            <input type="text" class="form-control form-control-sm edit-mode d-none" name="last_name" value="{{ student.last_name }}" required>
+                        </td>
+                        <td>
+                            <span class="view-mode">{{ student.tamil_name or '-' }}</span>
+                            <input type="text" class="form-control form-control-sm edit-mode d-none" name="tamil_name" value="{{ student.tamil_name or '' }}">
+                        </td>
+                        <td>
+                            <span class="view-mode">
+                                {% if student.class_name %}
+                                <span class="badge bg-primary">{{ student.class_name }}</span>
+                                {% else %}
+                                <span class="text-muted">-</span>
+                                {% endif %}
+                            </span>
+                            <select class="form-select form-select-sm edit-mode d-none" name="class_id" required>
+                                {% for class_name, class_id in class_options.items() %}
+                                <option value="{{ class_id }}" {% if student.class_id == class_id %}selected{% endif %}>{{ class_name }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td>
+                            <span class="view-mode">
+                                <span class="badge bg-{{ 'success' if student.status == 'active' else 'secondary' }}">
+                                    {{ student.status }}
+                                </span>
+                            </span>
+                            <select class="form-select form-select-sm edit-mode d-none" name="status">
+                                <option value="active" {% if student.status == 'active' %}selected{% endif %}>Active</option>
+                                <option value="inactive" {% if student.status == 'inactive' %}selected{% endif %}>Inactive</option>
+                            </select>
+                        </td>
+                        <td>
+                            <div class="view-mode">
+                                <button type="button" class="btn btn-sm btn-primary" onclick="editStudent({{ student.id }})" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('student', {{ student.id }}, '{{ student.first_name }} {{ student.last_name }}')" title="Delete">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                                <form id="delete_student_{{ student.id }}" method="POST" action="{{ url_for('delete_student_route', student_id=student.id) }}" style="display:none;"></form>
+                            </div>
+                            <div class="edit-mode d-none">
+                                <button type="button" class="btn btn-sm btn-success" onclick="saveStudent({{ student.id }})" title="Save">
+                                    <i class="bi bi-check-lg"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-secondary" onclick="cancelEditStudent({{ student.id }})" title="Cancel">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Volunteers Tab -->
+{% if tab == 'volunteers' %}
+<!-- Existing Volunteers Card -->
+<div class="card mb-4">
+    <div class="card-header">
+        <i class="bi bi-list-ul me-2"></i>Volunteers
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>First Name</th>
+                        <th>Last Name</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Add New Row -->
+                    <tr id="volunteer_row_new" class="table-info">
+                        <td><span class="badge bg-info">New</span></td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm" name="first_name" placeholder="First" required>
+                        </td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm" name="last_name" placeholder="Last" required>
+                        </td>
+                        <td>
+                            <input type="email" class="form-control form-control-sm" name="email" placeholder="Email">
+                        </td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm" name="phone" placeholder="Phone">
+                        </td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-success" onclick="addVolunteer()" title="Add">
+                                <i class="bi bi-plus-lg"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-secondary" onclick="clearNewVolunteer()" title="Clear">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% if volunteers %}
+                    {% for volunteer in volunteers %}
+                    <tr id="volunteer_row_{{ volunteer.id }}">
+                        <td><span class="badge bg-secondary">{{ volunteer.id }}</span></td>
+                        <td>
+                            <span class="view-mode"><strong>{{ volunteer.first_name }}</strong></span>
+                            <input type="text" class="form-control form-control-sm edit-mode d-none" name="first_name" value="{{ volunteer.first_name }}" required>
+                        </td>
+                        <td>
+                            <span class="view-mode"><strong>{{ volunteer.last_name }}</strong></span>
+                            <input type="text" class="form-control form-control-sm edit-mode d-none" name="last_name" value="{{ volunteer.last_name }}" required>
+                        </td>
+                        <td>
+                            <span class="view-mode">{{ volunteer.email or '-' }}</span>
+                            <input type="email" class="form-control form-control-sm edit-mode d-none" name="email" value="{{ volunteer.email or '' }}">
+                        </td>
+                        <td>
+                            <span class="view-mode">{{ volunteer.phone or '-' }}</span>
+                            <input type="text" class="form-control form-control-sm edit-mode d-none" name="phone" value="{{ volunteer.phone or '' }}">
+                        </td>
+                        <td>
+                            <div class="view-mode">
+                                <button type="button" class="btn btn-sm btn-primary" onclick="editVolunteer({{ volunteer.id }})" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('volunteer', {{ volunteer.id }}, '{{ volunteer.first_name }} {{ volunteer.last_name }}')" title="Delete">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                                <form id="delete_volunteer_{{ volunteer.id }}" method="POST" action="{{ url_for('delete_volunteer_route', volunteer_id=volunteer.id) }}" style="display:none;"></form>
+                            </div>
+                            <div class="edit-mode d-none">
+                                <button type="button" class="btn btn-sm btn-success" onclick="saveVolunteer({{ volunteer.id }})" title="Save">
+                                    <i class="bi bi-check-lg"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-secondary" onclick="cancelEditVolunteer({{ volunteer.id }})" title="Cancel">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Users Tab -->
+{% if tab == 'users' %}
+<!-- Existing Users Card -->
+<div class="card mb-4">
+    <div class="card-header">
+        <i class="bi bi-list-ul me-2"></i>Users & Roles
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Username</th>
+                        <th>Role</th>
+                        <th>Teacher</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Add New Row -->
+                    <tr id="user_row_new" class="table-info">
+                        <td><span class="badge bg-info">New</span></td>
+                        <td>
+                            <input type="text" class="form-control form-control-sm" name="username" placeholder="Username" required>
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm" name="role">
+                                <option value="admin">Admin</option>
+                                <option value="teacher">Teacher</option>
+                            </select>
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm" name="teacher_label">
+                                <option value="None">None</option>
+                                {% for teacher in teachers %}
+                                <option value="{{ teacher.first_name }} {{ teacher.last_name }} (id {{ teacher.id }})">
+                                    {{ teacher.first_name }} {{ teacher.last_name }} (id {{ teacher.id }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td>
+                            <div class="d-flex gap-1 align-items-center">
+                                <input type="password" class="form-control form-control-sm" name="password" placeholder="Password" required style="flex: 1; min-width: 0;">
+                                <button type="button" class="btn btn-sm btn-success" onclick="addUser()" title="Add">
+                                    <i class="bi bi-plus-lg"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-secondary" onclick="clearNewUser()" title="Clear">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% if users %}
+                    {% for user_item in users %}
+                    <tr id="user_row_{{ user_item.id }}">
+                        <td><span class="badge bg-secondary">{{ user_item.id }}</span></td>
+                        <td>
+                            <span class="view-mode"><strong>{{ user_item.username }}</strong></span>
+                            <input type="text" class="form-control form-control-sm edit-mode d-none" name="username" value="{{ user_item.username }}" required>
+                        </td>
+                        <td>
+                            <span class="view-mode">
+                                <span class="badge bg-{{ 'danger' if user_item.role == 'admin' else 'primary' }}">
+                                    {{ user_item.role }}
+                                </span>
+                            </span>
+                            <select class="form-select form-select-sm edit-mode d-none" name="role">
+                                <option value="admin" {% if user_item.role == 'admin' %}selected{% endif %}>Admin</option>
+                                <option value="teacher" {% if user_item.role == 'teacher' %}selected{% endif %}>Teacher</option>
+                            </select>
+                        </td>
+                        <td>
+                            <span class="view-mode">{{ user_item.teacher_name or '-' }}</span>
+                            <select class="form-select form-select-sm edit-mode d-none" name="teacher_label">
+                                <option value="None" {% if not user_item.teacher_id %}selected{% endif %}>None</option>
+                                {% for teacher in teachers %}
+                                <option value="{{ teacher.first_name }} {{ teacher.last_name }} (id {{ teacher.id }})" {% if user_item.teacher_id == teacher.id %}selected{% endif %}>
+                                    {{ teacher.first_name }} {{ teacher.last_name }} (id {{ teacher.id }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td>
+                            <div class="view-mode">
+                                <button type="button" class="btn btn-sm btn-primary" onclick="editUser({{ user_item.id }})" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                {% if user_item.username.lower() != 'admin' %}
+                                <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete('user', {{ user_item.id }}, '{{ user_item.username }}')" title="Delete">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                                <form id="delete_user_{{ user_item.id }}" method="POST" action="{{ url_for('delete_user_route', user_id=user_item.id) }}" style="display:none;"></form>
+                                {% else %}
+                                <button type="button" class="btn btn-sm btn-secondary" disabled title="Admin user cannot be deleted">
+                                    <i class="bi bi-lock"></i>
+                                </button>
+                                {% endif %}
+                            </div>
+                            <div class="edit-mode d-none">
+                                <div class="d-flex gap-1 align-items-center">
+                                    <input type="password" class="form-control form-control-sm" name="password" placeholder="New password" style="flex: 1; min-width: 0;">
+                                    <button type="button" class="btn btn-sm btn-success" onclick="saveUser({{ user_item.id }})" title="Save">
+                                        <i class="bi bi-check-lg"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-secondary" onclick="cancelEditUser({{ user_item.id }})" title="Cancel">
+                                        <i class="bi bi-x-lg"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Maintenance Tab -->
+{% if tab == 'maintenance' and show_maintenance %}
+<div class="card">
+    <div class="card-header bg-danger text-white">
+        <i class="bi bi-exclamation-triangle me-2"></i>Maintenance - Danger Zone
+    </div>
+    <div class="card-body">
+        <div class="alert alert-warning">
+            <i class="bi bi-exclamation-triangle me-2"></i><strong>Warning:</strong> Master admin can clear individual tables. This action cannot be undone.
+        </div>
+        <form method="POST" action="{{ url_for('truncate_table_route') }}">
+            <div class="mb-3">
+                <label class="form-label">Table to clear</label>
+                <select class="form-select" name="table_name" required>
+                    <option value="attendance">attendance</option>
+                    <option value="students">students</option>
+                    <option value="volunteers">volunteers</option>
+                    <option value="teachers">teachers</option>
+                    <option value="classes">classes</option>
+                    <option value="users">users</option>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Type CLEAR to confirm</label>
+                <input type="text" class="form-control" name="confirm" required placeholder="Type CLEAR to confirm">
+            </div>
+            <button type="submit" class="btn btn-danger">
+                <i class="bi bi-trash me-2"></i>Clear Selected Table
+            </button>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Store original values for cancel functionality
+const originalValues = {};
+
+// Class inline editing
+function editClass(classId) {
+    const row = document.getElementById('class_row_' + classId);
+    const viewModes = row.querySelectorAll('.view-mode');
+    const editModes = row.querySelectorAll('.edit-mode');
+    
+    // Store original values
+    originalValues['class_' + classId] = {
+        name: row.querySelector('input[name="name"]').value,
+        description: row.querySelector('input[name="description"]').value,
+        schedule: row.querySelector('input[name="schedule"]').value
+    };
+    
+    // Switch to edit mode
+    viewModes.forEach(el => el.classList.add('d-none'));
+    editModes.forEach(el => el.classList.remove('d-none'));
+}
+
+function cancelEditClass(classId) {
+    const row = document.getElementById('class_row_' + classId);
+    const viewModes = row.querySelectorAll('.view-mode');
+    const editModes = row.querySelectorAll('.edit-mode');
+    
+    // Restore original values
+    if (originalValues['class_' + classId]) {
+        row.querySelector('input[name="name"]').value = originalValues['class_' + classId].name;
+        row.querySelector('input[name="description"]').value = originalValues['class_' + classId].description;
+        row.querySelector('input[name="schedule"]').value = originalValues['class_' + classId].schedule;
+    }
+    
+    // Switch to view mode
+    viewModes.forEach(el => el.classList.remove('d-none'));
+    editModes.forEach(el => el.classList.add('d-none'));
+}
+
+function saveClass(classId) {
+    const row = document.getElementById('class_row_' + classId);
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '{{ url_for("update_class_route", class_id=0) }}'.replace('0', classId);
+    
+    const name = row.querySelector('input[name="name"]').value;
+    const description = row.querySelector('input[name="description"]').value;
+    const schedule = row.querySelector('input[name="schedule"]').value;
+    
+    form.innerHTML = `
+        <input type="hidden" name="name" value="${name}">
+        <input type="hidden" name="description" value="${description}">
+        <input type="hidden" name="schedule" value="${schedule}">
+    `;
+    
+    document.body.appendChild(form);
+    form.submit();
+}
+
+// Teacher inline editing
+function editTeacher(teacherId) {
+    const row = document.getElementById('teacher_row_' + teacherId);
+    const viewModes = row.querySelectorAll('.view-mode');
+    const editModes = row.querySelectorAll('.edit-mode');
+    
+    // Store original values
+    originalValues['teacher_' + teacherId] = {
+        first_name: row.querySelector('input[name="first_name"]').value,
+        last_name: row.querySelector('input[name="last_name"]').value,
+        email: row.querySelector('input[name="email"]').value,
+        phone: row.querySelector('input[name="phone"]').value,
+        class_id: row.querySelector('select[name="class_id"]').value
+    };
+    
+    viewModes.forEach(el => el.classList.add('d-none'));
+    editModes.forEach(el => el.classList.remove('d-none'));
+}
+
+function cancelEditTeacher(teacherId) {
+    const row = document.getElementById('teacher_row_' + teacherId);
+    const viewModes = row.querySelectorAll('.view-mode');
+    const editModes = row.querySelectorAll('.edit-mode');
+    
+    if (originalValues['teacher_' + teacherId]) {
+        row.querySelector('input[name="first_name"]').value = originalValues['teacher_' + teacherId].first_name;
+        row.querySelector('input[name="last_name"]').value = originalValues['teacher_' + teacherId].last_name;
+        row.querySelector('input[name="email"]').value = originalValues['teacher_' + teacherId].email;
+        row.querySelector('input[name="phone"]').value = originalValues['teacher_' + teacherId].phone;
+        row.querySelector('select[name="class_id"]').value = originalValues['teacher_' + teacherId].class_id;
+    }
+    
+    viewModes.forEach(el => el.classList.remove('d-none'));
+    editModes.forEach(el => el.classList.add('d-none'));
+}
+
+function saveTeacher(teacherId) {
+    const row = document.getElementById('teacher_row_' + teacherId);
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '{{ url_for("update_teacher_route", teacher_id=0) }}'.replace('0', teacherId);
+    
+    const first_name = row.querySelector('input[name="first_name"]').value;
+    const last_name = row.querySelector('input[name="last_name"]').value;
+    const email = row.querySelector('input[name="email"]').value;
+    const phone = row.querySelector('input[name="phone"]').value;
+    const classSelect = row.querySelector('select[name="class_id"]');
+    const class_id = classSelect.value;
+    const class_name = classSelect.options[classSelect.selectedIndex].text;
+    
+    form.innerHTML = `
+        <input type="hidden" name="first_name" value="${first_name}">
+        <input type="hidden" name="last_name" value="${last_name}">
+        <input type="hidden" name="email" value="${email}">
+        <input type="hidden" name="phone" value="${phone}">
+        <input type="hidden" name="class_id" value="${class_id}">
+        <input type="hidden" name="class_name" value="${class_name}">
+    `;
+    
+    document.body.appendChild(form);
+    form.submit();
+}
+
+// Student inline editing
+function editStudent(studentId) {
+    const row = document.getElementById('student_row_' + studentId);
+    const viewModes = row.querySelectorAll('.view-mode');
+    const editModes = row.querySelectorAll('.edit-mode');
+    
+    originalValues['student_' + studentId] = {
+        first_name: row.querySelector('input[name="first_name"]').value,
+        last_name: row.querySelector('input[name="last_name"]').value,
+        tamil_name: row.querySelector('input[name="tamil_name"]').value,
+        class_id: row.querySelector('select[name="class_id"]').value,
+        status: row.querySelector('select[name="status"]').value
+    };
+    
+    viewModes.forEach(el => el.classList.add('d-none'));
+    editModes.forEach(el => el.classList.remove('d-none'));
+}
+
+function cancelEditStudent(studentId) {
+    const row = document.getElementById('student_row_' + studentId);
+    const viewModes = row.querySelectorAll('.view-mode');
+    const editModes = row.querySelectorAll('.edit-mode');
+    
+    if (originalValues['student_' + studentId]) {
+        row.querySelector('input[name="first_name"]').value = originalValues['student_' + studentId].first_name;
+        row.querySelector('input[name="last_name"]').value = originalValues['student_' + studentId].last_name;
+        row.querySelector('input[name="tamil_name"]').value = originalValues['student_' + studentId].tamil_name;
+        row.querySelector('select[name="class_id"]').value = originalValues['student_' + studentId].class_id;
+        row.querySelector('select[name="status"]').value = originalValues['student_' + studentId].status;
+    }
+    
+    viewModes.forEach(el => el.classList.remove('d-none'));
+    editModes.forEach(el => el.classList.add('d-none'));
+}
+
+function saveStudent(studentId) {
+    const row = document.getElementById('student_row_' + studentId);
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '{{ url_for("update_student_route", student_id=0) }}'.replace('0', studentId);
+    
+    const first_name = row.querySelector('input[name="first_name"]').value;
+    const last_name = row.querySelector('input[name="last_name"]').value;
+    const tamil_name = row.querySelector('input[name="tamil_name"]').value;
+    const class_id = row.querySelector('select[name="class_id"]').value;
+    const status = row.querySelector('select[name="status"]').value;
+    
+    form.innerHTML = `
+        <input type="hidden" name="first_name" value="${first_name}">
+        <input type="hidden" name="last_name" value="${last_name}">
+        <input type="hidden" name="tamil_name" value="${tamil_name}">
+        <input type="hidden" name="class_id" value="${class_id}">
+        <input type="hidden" name="status" value="${status}">
+    `;
+    
+    document.body.appendChild(form);
+    form.submit();
+}
+
+// Volunteer inline editing
+function editVolunteer(volunteerId) {
+    const row = document.getElementById('volunteer_row_' + volunteerId);
+    const viewModes = row.querySelectorAll('.view-mode');
+    const editModes = row.querySelectorAll('.edit-mode');
+    
+    originalValues['volunteer_' + volunteerId] = {
+        first_name: row.querySelector('input[name="first_name"]').value,
+        last_name: row.querySelector('input[name="last_name"]').value,
+        email: row.querySelector('input[name="email"]').value,
+        phone: row.querySelector('input[name="phone"]').value
+    };
+    
+    viewModes.forEach(el => el.classList.add('d-none'));
+    editModes.forEach(el => el.classList.remove('d-none'));
+}
+
+function cancelEditVolunteer(volunteerId) {
+    const row = document.getElementById('volunteer_row_' + volunteerId);
+    const viewModes = row.querySelectorAll('.view-mode');
+    const editModes = row.querySelectorAll('.edit-mode');
+    
+    if (originalValues['volunteer_' + volunteerId]) {
+        row.querySelector('input[name="first_name"]').value = originalValues['volunteer_' + volunteerId].first_name;
+        row.querySelector('input[name="last_name"]').value = originalValues['volunteer_' + volunteerId].last_name;
+        row.querySelector('input[name="email"]').value = originalValues['volunteer_' + volunteerId].email;
+        row.querySelector('input[name="phone"]').value = originalValues['volunteer_' + volunteerId].phone;
+    }
+    
+    viewModes.forEach(el => el.classList.remove('d-none'));
+    editModes.forEach(el => el.classList.add('d-none'));
+}
+
+function saveVolunteer(volunteerId) {
+    const row = document.getElementById('volunteer_row_' + volunteerId);
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '{{ url_for("update_volunteer_route", volunteer_id=0) }}'.replace('0', volunteerId);
+    
+    const first_name = row.querySelector('input[name="first_name"]').value;
+    const last_name = row.querySelector('input[name="last_name"]').value;
+    const email = row.querySelector('input[name="email"]').value;
+    const phone = row.querySelector('input[name="phone"]').value;
+    
+    form.innerHTML = `
+        <input type="hidden" name="first_name" value="${first_name}">
+        <input type="hidden" name="last_name" value="${last_name}">
+        <input type="hidden" name="email" value="${email}">
+        <input type="hidden" name="phone" value="${phone}">
+    `;
+    
+    document.body.appendChild(form);
+    form.submit();
+}
+
+// User inline editing
+function editUser(userId) {
+    const row = document.getElementById('user_row_' + userId);
+    const viewModes = row.querySelectorAll('.view-mode');
+    const editModes = row.querySelectorAll('.edit-mode');
+    
+    originalValues['user_' + userId] = {
+        username: row.querySelector('input[name="username"]').value,
+        role: row.querySelector('select[name="role"]').value,
+        teacher_label: row.querySelector('select[name="teacher_label"]').value,
+        password: ''
+    };
+    
+    viewModes.forEach(el => el.classList.add('d-none'));
+    editModes.forEach(el => el.classList.remove('d-none'));
+}
+
+function cancelEditUser(userId) {
+    const row = document.getElementById('user_row_' + userId);
+    const viewModes = row.querySelectorAll('.view-mode');
+    const editModes = row.querySelectorAll('.edit-mode');
+    
+    if (originalValues['user_' + userId]) {
+        row.querySelector('input[name="username"]').value = originalValues['user_' + userId].username;
+        row.querySelector('select[name="role"]').value = originalValues['user_' + userId].role;
+        row.querySelector('select[name="teacher_label"]').value = originalValues['user_' + userId].teacher_label;
+        row.querySelector('input[name="password"]').value = '';
+    }
+    
+    viewModes.forEach(el => el.classList.remove('d-none'));
+    editModes.forEach(el => el.classList.add('d-none'));
+}
+
+function saveUser(userId) {
+    const row = document.getElementById('user_row_' + userId);
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '{{ url_for("update_user_route", user_id=0) }}'.replace('0', userId);
+    
+    const username = row.querySelector('input[name="username"]').value;
+    const role = row.querySelector('select[name="role"]').value;
+    const teacher_label = row.querySelector('select[name="teacher_label"]').value;
+    const password = row.querySelector('input[name="password"]').value;
+    
+    form.innerHTML = `
+        <input type="hidden" name="username" value="${username}">
+        <input type="hidden" name="role" value="${role}">
+        <input type="hidden" name="teacher_label" value="${teacher_label}">
+        ${password ? `<input type="hidden" name="password" value="${password}">` : ''}
+    `;
+    
+    document.body.appendChild(form);
+    form.submit();
+}
+
+// Helper function to show inline alert
+function showFieldAlert(field, message, type = 'danger') {
+    // Remove existing alerts for this field
+    const existingAlert = field.parentElement.querySelector('.field-alert');
+    if (existingAlert) {
+        existingAlert.remove();
+    }
+    
+    // Create alert div
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type} field-alert mt-1 mb-0 py-1`;
+    alertDiv.style.fontSize = '0.75rem';
+    alertDiv.innerHTML = `<i class="bi bi-exclamation-triangle me-1"></i>${message}`;
+    
+    // Insert after the field
+    field.parentElement.appendChild(alertDiv);
+    
+    // Highlight the field
+    field.classList.add('is-invalid');
+    field.focus();
+    
+    // Auto-remove after 5 seconds
+    setTimeout(() => {
+        if (alertDiv.parentElement) {
+            alertDiv.remove();
+            field.classList.remove('is-invalid');
+        }
+    }, 5000);
+}
+
+// Helper function to clear field alerts
+function clearFieldAlert(field) {
+    const alert = field.parentElement.querySelector('.field-alert');
+    if (alert) {
+        alert.remove();
+    }
+    field.classList.remove('is-invalid');
+}
+
+// Add new entry functions
+function addClass() {
+    const row = document.getElementById('class_row_new');
+    const nameField = row.querySelector('input[name="name"]');
+    const name = nameField.value.trim();
+    const description = row.querySelector('input[name="description"]').value.trim();
+    const schedule = row.querySelector('input[name="schedule"]').value.trim();
+    
+    // Clear previous alerts
+    clearFieldAlert(nameField);
+    
+    if (!name) {
+        showFieldAlert(nameField, 'Class name is required');
+        return;
+    }
+    
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '{{ url_for("add_class") }}';
+    form.innerHTML = `
+        <input type="hidden" name="name" value="${name}">
+        <input type="hidden" name="description" value="${description}">
+        <input type="hidden" name="schedule" value="${schedule}">
+    `;
+    document.body.appendChild(form);
+    form.submit();
+}
+
+function clearNewClass() {
+    const row = document.getElementById('class_row_new');
+    const nameField = row.querySelector('input[name="name"]');
+    row.querySelector('input[name="name"]').value = '';
+    row.querySelector('input[name="description"]').value = '';
+    row.querySelector('input[name="schedule"]').value = '';
+    clearFieldAlert(nameField);
+}
+
+function addTeacher() {
+    const row = document.getElementById('teacher_row_new');
+    const first_nameField = row.querySelector('input[name="first_name"]');
+    const last_nameField = row.querySelector('input[name="last_name"]');
+    const first_name = first_nameField.value.trim();
+    const last_name = last_nameField.value.trim();
+    const email = row.querySelector('input[name="email"]').value.trim();
+    const phone = row.querySelector('input[name="phone"]').value.trim();
+    const classSelect = row.querySelector('select[name="class_id"]');
+    const class_id = classSelect.value;
+    const class_name = classSelect.options[classSelect.selectedIndex].text;
+    
+    // Clear previous alerts
+    clearFieldAlert(first_nameField);
+    clearFieldAlert(last_nameField);
+    
+    let hasError = false;
+    if (!first_name) {
+        showFieldAlert(first_nameField, 'First name is required');
+        hasError = true;
+    }
+    if (!last_name) {
+        showFieldAlert(last_nameField, 'Last name is required');
+        hasError = true;
+    }
+    
+    if (hasError) {
+        return;
+    }
+    
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '{{ url_for("add_teacher") }}';
+    form.innerHTML = `
+        <input type="hidden" name="first_name" value="${first_name}">
+        <input type="hidden" name="last_name" value="${last_name}">
+        <input type="hidden" name="email" value="${email}">
+        <input type="hidden" name="phone" value="${phone}">
+        <input type="hidden" name="class_id" value="${class_id}">
+        <input type="hidden" name="class_name" value="${class_name}">
+    `;
+    document.body.appendChild(form);
+    form.submit();
+}
+
+function clearNewTeacher() {
+    const row = document.getElementById('teacher_row_new');
+    const first_nameField = row.querySelector('input[name="first_name"]');
+    const last_nameField = row.querySelector('input[name="last_name"]');
+    row.querySelector('input[name="first_name"]').value = '';
+    row.querySelector('input[name="last_name"]').value = '';
+    row.querySelector('input[name="email"]').value = '';
+    row.querySelector('input[name="phone"]').value = '';
+    row.querySelector('select[name="class_id"]').value = '';
+    clearFieldAlert(first_nameField);
+    clearFieldAlert(last_nameField);
+}
+
+function addStudent() {
+    const row = document.getElementById('student_row_new');
+    const first_nameField = row.querySelector('input[name="first_name"]');
+    const last_nameField = row.querySelector('input[name="last_name"]');
+    const class_idField = row.querySelector('select[name="class_id"]');
+    const first_name = first_nameField.value.trim();
+    const last_name = last_nameField.value.trim();
+    const tamil_name = row.querySelector('input[name="tamil_name"]').value.trim();
+    const class_id = class_idField.value;
+    const status = row.querySelector('select[name="status"]').value;
+    
+    // Clear previous alerts
+    clearFieldAlert(first_nameField);
+    clearFieldAlert(last_nameField);
+    clearFieldAlert(class_idField);
+    
+    let hasError = false;
+    if (!first_name) {
+        showFieldAlert(first_nameField, 'First name is required');
+        hasError = true;
+    }
+    if (!last_name) {
+        showFieldAlert(last_nameField, 'Last name is required');
+        hasError = true;
+    }
+    if (!class_id) {
+        showFieldAlert(class_idField, 'Class is required');
+        hasError = true;
+    }
+    
+    if (hasError) {
+        return;
+    }
+    
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '{{ url_for("add_student") }}';
+    form.innerHTML = `
+        <input type="hidden" name="first_name" value="${first_name}">
+        <input type="hidden" name="last_name" value="${last_name}">
+        <input type="hidden" name="tamil_name" value="${tamil_name}">
+        <input type="hidden" name="class_id" value="${class_id}">
+        <input type="hidden" name="status" value="${status}">
+    `;
+    document.body.appendChild(form);
+    form.submit();
+}
+
+function clearNewStudent() {
+    const row = document.getElementById('student_row_new');
+    const first_nameField = row.querySelector('input[name="first_name"]');
+    const last_nameField = row.querySelector('input[name="last_name"]');
+    const class_idField = row.querySelector('select[name="class_id"]');
+    row.querySelector('input[name="first_name"]').value = '';
+    row.querySelector('input[name="last_name"]').value = '';
+    row.querySelector('input[name="tamil_name"]').value = '';
+    row.querySelector('select[name="class_id"]').value = '';
+    row.querySelector('select[name="status"]').value = 'active';
+    clearFieldAlert(first_nameField);
+    clearFieldAlert(last_nameField);
+    clearFieldAlert(class_idField);
+}
+
+function addVolunteer() {
+    const row = document.getElementById('volunteer_row_new');
+    const first_nameField = row.querySelector('input[name="first_name"]');
+    const last_nameField = row.querySelector('input[name="last_name"]');
+    const first_name = first_nameField.value.trim();
+    const last_name = last_nameField.value.trim();
+    const email = row.querySelector('input[name="email"]').value.trim();
+    const phone = row.querySelector('input[name="phone"]').value.trim();
+    
+    // Clear previous alerts
+    clearFieldAlert(first_nameField);
+    clearFieldAlert(last_nameField);
+    
+    let hasError = false;
+    if (!first_name) {
+        showFieldAlert(first_nameField, 'First name is required');
+        hasError = true;
+    }
+    if (!last_name) {
+        showFieldAlert(last_nameField, 'Last name is required');
+        hasError = true;
+    }
+    
+    if (hasError) {
+        return;
+    }
+    
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '{{ url_for("add_volunteer") }}';
+    form.innerHTML = `
+        <input type="hidden" name="first_name" value="${first_name}">
+        <input type="hidden" name="last_name" value="${last_name}">
+        <input type="hidden" name="email" value="${email}">
+        <input type="hidden" name="phone" value="${phone}">
+    `;
+    document.body.appendChild(form);
+    form.submit();
+}
+
+function clearNewVolunteer() {
+    const row = document.getElementById('volunteer_row_new');
+    const first_nameField = row.querySelector('input[name="first_name"]');
+    const last_nameField = row.querySelector('input[name="last_name"]');
+    row.querySelector('input[name="first_name"]').value = '';
+    row.querySelector('input[name="last_name"]').value = '';
+    row.querySelector('input[name="email"]').value = '';
+    row.querySelector('input[name="phone"]').value = '';
+    clearFieldAlert(first_nameField);
+    clearFieldAlert(last_nameField);
+}
+
+function addUser() {
+    const row = document.getElementById('user_row_new');
+    const usernameField = row.querySelector('input[name="username"]');
+    const passwordField = row.querySelector('input[name="password"]');
+    const username = usernameField.value.trim();
+    const password = passwordField.value;
+    const role = row.querySelector('select[name="role"]').value;
+    const teacher_label = row.querySelector('select[name="teacher_label"]').value;
+    
+    // Clear previous alerts
+    clearFieldAlert(usernameField);
+    clearFieldAlert(passwordField);
+    
+    let hasError = false;
+    if (!username) {
+        showFieldAlert(usernameField, 'Username is required');
+        hasError = true;
+    }
+    if (!password) {
+        showFieldAlert(passwordField, 'Password is required');
+        hasError = true;
+    }
+    
+    if (hasError) {
+        return;
+    }
+    
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = '{{ url_for("add_user_route") }}';
+    form.innerHTML = `
+        <input type="hidden" name="username" value="${username}">
+        <input type="hidden" name="password" value="${password}">
+        <input type="hidden" name="role" value="${role}">
+        <input type="hidden" name="teacher_label" value="${teacher_label}">
+    `;
+    document.body.appendChild(form);
+    form.submit();
+}
+
+function clearNewUser() {
+    const row = document.getElementById('user_row_new');
+    const usernameField = row.querySelector('input[name="username"]');
+    const passwordField = row.querySelector('input[name="password"]');
+    row.querySelector('input[name="username"]').value = '';
+    row.querySelector('input[name="password"]').value = '';
+    row.querySelector('select[name="role"]').value = 'admin';
+    row.querySelector('select[name="teacher_label"]').value = 'None';
+    clearFieldAlert(usernameField);
+    clearFieldAlert(passwordField);
+}
+
+// Keep existing functions for teacher class assignment
+function updateClassId(select) {
+    const selectedOption = select.options[select.selectedIndex];
+    const classIdInput = document.getElementById('edit_teacher_class_id');
+    if (selectedOption.value === 'Unassigned') {
+        classIdInput.value = '';
+    } else {
+        classIdInput.value = selectedOption.getAttribute('data-class-id');
+    }
+}
+
+function updateAddClassId(select) {
+    const selectedOption = select.options[select.selectedIndex];
+    const classIdInput = document.getElementById('add_teacher_class_id');
+    if (selectedOption.value === 'Unassigned') {
+        classIdInput.value = '';
+    } else {
+        classIdInput.value = selectedOption.getAttribute('data-class-id');
+    }
+}
+
+// Delete confirmation with inline alert
+function confirmDelete(type, id, name) {
+    // Remove any existing delete confirmation
+    const existingConfirm = document.getElementById('delete-confirmation');
+    if (existingConfirm) {
+        existingConfirm.remove();
+    }
+    
+    // Escape HTML in name
+    const nameText = document.createTextNode(name).textContent;
+    
+    // Create confirmation alert
+    const confirmDiv = document.createElement('div');
+    confirmDiv.id = 'delete-confirmation';
+    confirmDiv.className = 'alert alert-warning alert-dismissible fade show mt-3';
+    confirmDiv.style.position = 'fixed';
+    confirmDiv.style.top = '20px';
+    confirmDiv.style.right = '20px';
+    confirmDiv.style.zIndex = '9999';
+    confirmDiv.style.minWidth = '300px';
+    confirmDiv.style.maxWidth = '400px';
+    confirmDiv.style.boxShadow = '0 4px 12px rgba(0,0,0,0.15)';
+    
+    const strong = document.createElement('strong');
+    strong.innerHTML = '<i class="bi bi-exclamation-triangle me-2"></i>Confirm Delete';
+    
+    const p = document.createElement('p');
+    p.className = 'mb-2 mt-2';
+    p.innerHTML = 'Are you sure you want to delete <strong>' + nameText + '</strong>?';
+    
+    const buttonDiv = document.createElement('div');
+    buttonDiv.className = 'd-flex gap-2';
+    
+    const yesBtn = document.createElement('button');
+    yesBtn.type = 'button';
+    yesBtn.className = 'btn btn-sm btn-danger';
+    yesBtn.innerHTML = '<i class="bi bi-check-lg me-1"></i>Yes, Delete';
+    yesBtn.onclick = function() { executeDelete(type, id); };
+    
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'btn btn-sm btn-secondary';
+    cancelBtn.innerHTML = '<i class="bi bi-x-lg me-1"></i>Cancel';
+    cancelBtn.onclick = cancelDelete;
+    
+    buttonDiv.appendChild(yesBtn);
+    buttonDiv.appendChild(cancelBtn);
+    
+    confirmDiv.appendChild(strong);
+    confirmDiv.appendChild(p);
+    confirmDiv.appendChild(buttonDiv);
+    
+    document.body.appendChild(confirmDiv);
+    
+    // Auto-remove after 10 seconds
+    setTimeout(() => {
+        if (confirmDiv.parentElement) {
+            confirmDiv.remove();
+        }
+    }, 10000);
+}
+
+function executeDelete(type, id) {
+    const form = document.getElementById(`delete_${type}_${id}`);
+    if (form) {
+        form.submit();
+    } else {
+        cancelDelete();
+    }
+}
+
+function cancelDelete() {
+    const confirmDiv = document.getElementById('delete-confirmation');
+    if (confirmDiv) {
+        confirmDiv.remove();
+    }
+}
+
+// Initialize - add event listeners to clear alerts when user types
+document.addEventListener('DOMContentLoaded', function() {
+    // Clear alerts when user starts typing in "Add New" rows
+    const addNewRows = document.querySelectorAll('[id$="_row_new"]');
+    addNewRows.forEach(row => {
+        const inputs = row.querySelectorAll('input, select');
+        inputs.forEach(input => {
+            input.addEventListener('input', function() {
+                clearFieldAlert(this);
+            });
+            input.addEventListener('change', function() {
+                clearFieldAlert(this);
+            });
+        });
+    });
+    
+    // Close delete confirmation on outside click
+    document.addEventListener('click', function(e) {
+        const confirmDiv = document.getElementById('delete-confirmation');
+        if (confirmDiv && !confirmDiv.contains(e.target) && !e.target.closest('[onclick*="confirmDelete"]')) {
+            cancelDelete();
+        }
+    });
+});
+</script>
+{% endblock %}
+

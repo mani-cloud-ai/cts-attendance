@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Tamil School Attendance{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="mb-0"><i class="bi bi-graph-up me-2"></i>Attendance Dashboard</h2>
+</div>
+
+<!-- Filters Card -->
+<div class="card mb-4">
+    <div class="card-header">
+        <i class="bi bi-funnel me-2"></i>Filters
+    </div>
+    <div class="card-body">
+        <form method="GET" action="{{ url_for('dashboard') }}">
+            <div class="row g-2">
+                {% if is_admin %}
+                <div class="col-12 col-md-4">
+                    <label for="class_filter" class="form-label">Class</label>
+                    <select class="form-select form-select-sm" id="class_filter" name="class" onchange="this.form.submit()">
+                        <option value="All" {% if class_filter_label == 'All' %}selected{% endif %}>All Classes</option>
+                        {% for class in classes %}
+                        <option value="{{ class.name }}" {% if class_filter_label == class.name %}selected{% endif %}>
+                            {{ class.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% else %}
+                <div class="col-12">
+                    <div class="alert alert-primary mb-0 py-2">
+                        <i class="bi bi-info-circle me-2"></i>Viewing dashboard for <strong>{{ class_filter_label }}</strong> class.
+                    </div>
+                </div>
+                {% endif %}
+                <div class="col-6 col-md-4">
+                    <label for="start_date" class="form-label">Start Date</label>
+                    <input type="date" class="form-control form-control-sm" id="start_date" name="start_date" value="{{ start_date.isoformat() }}" onchange="this.form.submit()">
+                </div>
+                <div class="col-6 col-md-4">
+                    <label for="end_date" class="form-label">End Date</label>
+                    <input type="date" class="form-control form-control-sm" id="end_date" name="end_date" value="{{ end_date.isoformat() }}" onchange="this.form.submit()">
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Data Table Card -->
+{% if pivot_data %}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <i class="bi bi-table me-2"></i>Attendance Data
+        </div>
+        <div>
+            <button type="button" class="btn btn-sm btn-success" onclick="downloadCSV()" title="Download CSV">
+                <i class="bi bi-download me-1"></i><span class="d-none d-md-inline">Download CSV</span><span class="d-md-none">CSV</span>
+            </button>
+        </div>
+    </div>
+    <div class="card-body">
+        <!-- Search/Filter Section -->
+        <div class="mb-3">
+            <div class="row g-2">
+                <div class="col-12 col-md-6">
+                    <label for="searchInput" class="form-label">
+                        <i class="bi bi-search me-1"></i>Search
+                    </label>
+                    <input type="text" 
+                           class="form-control form-control-sm" 
+                           id="searchInput" 
+                           placeholder="Search by name or class..."
+                           onkeyup="filterTable()">
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="statusFilter" class="form-label">
+                        <i class="bi bi-funnel me-1"></i>Status
+                    </label>
+                    <select class="form-select form-select-sm" id="statusFilter" onchange="filterTable()">
+                        <option value="">All</option>
+                        <option value="present">Present</option>
+                        <option value="absent">Absent</option>
+                        <option value="late">Late</option>
+                        <option value="excused">Excused</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label for="dateFilter" class="form-label">
+                        <i class="bi bi-calendar me-1"></i>Date
+                    </label>
+                    <select class="form-select form-select-sm" id="dateFilter" onchange="filterTable()">
+                        <option value="">All</option>
+                        {% for col in pivot_data.columns %}
+                        {% if col not in ['student_name', 'class_name'] %}
+                        <option value="{{ col }}">{{ col }}</option>
+                        {% endif %}
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="mt-2">
+                <small class="text-muted">
+                    <span id="rowCount">{{ pivot_data.rows|length }}</span> row(s)
+                </small>
+            </div>
+        </div>
+        
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered mb-0" id="attendanceTable">
+                <thead class="table-light">
+                    <tr>
+                        {% for col in pivot_data.columns %}
+                        <th class="{% if col in ['student_name', 'class_name'] %}sticky-column{% endif %}" data-column="{{ col }}">
+                            {{ col }}
+                        </th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    {% for row in pivot_data.rows %}
+                    <tr data-student="{{ row[0] if row[0] else '' }}" data-class="{{ row[1] if row[1] else '' }}">
+                        {% for cell in row %}
+                        <td class="{% if loop.index <= 2 %}fw-semibold{% endif %}" 
+                            data-status="{{ cell.lower() if cell else '' }}">
+                            {% if cell %}
+                            <span class="badge bg-{{ 'success' if cell.lower() == 'present' else 'danger' if cell.lower() == 'absent' else 'warning' if cell.lower() == 'late' else 'info' }}">
+                                {{ cell }}
+                            </span>
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="card">
+    <div class="card-body">
+        <div class="alert alert-info mb-0">
+            <i class="bi bi-info-circle me-2"></i>No attendance data for the selected filters yet.
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<style>
+.sticky-column {
+    position: sticky;
+    left: 0;
+    background-color: #f8f9fa;
+    z-index: 10;
+}
+</style>
+
+<script>
+// Store original data for CSV export
+const originalData = {
+    columns: {{ pivot_data.columns|tojson }},
+    rows: {{ pivot_data.rows|tojson }}
+};
+
+function filterTable() {
+    const searchInput = document.getElementById('searchInput').value.toLowerCase();
+    const statusFilter = document.getElementById('statusFilter').value.toLowerCase();
+    const dateFilter = document.getElementById('dateFilter').value;
+    const tableBody = document.getElementById('tableBody');
+    const rows = tableBody.getElementsByTagName('tr');
+    let visibleCount = 0;
+    
+    // Get column indices
+    const columns = originalData.columns;
+    const studentNameIndex = columns.indexOf('student_name');
+    const classNameIndex = columns.indexOf('class_name');
+    
+    for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const cells = row.getElementsByTagName('td');
+        
+        // Get student name and class name for search from row data attributes
+        const studentName = row.getAttribute('data-student') || '';
+        const className = row.getAttribute('data-class') || '';
+        const searchText = (studentName + ' ' + className).toLowerCase();
+        
+        // Check search filter
+        const matchesSearch = !searchInput || searchText.includes(searchInput);
+        
+        // Check status filter
+        let matchesStatus = true;
+        if (statusFilter) {
+            matchesStatus = false;
+            for (let j = 0; j < cells.length; j++) {
+                const status = cells[j].getAttribute('data-status') || '';
+                if (status === statusFilter) {
+                    matchesStatus = true;
+                    break;
+                }
+            }
+        }
+        
+        // Check date filter
+        let matchesDate = true;
+        if (dateFilter) {
+            matchesDate = false;
+            const dateIndex = columns.indexOf(dateFilter);
+            if (dateIndex !== -1 && cells[dateIndex]) {
+                const cellStatus = cells[dateIndex].getAttribute('data-status') || '';
+                if (cellStatus) {
+                    matchesDate = true;
+                }
+            }
+        }
+        
+        // Show/hide row based on filters
+        if (matchesSearch && matchesStatus && matchesDate) {
+            row.style.display = '';
+            visibleCount++;
+        } else {
+            row.style.display = 'none';
+        }
+    }
+    
+    // Update row count
+    document.getElementById('rowCount').textContent = visibleCount;
+}
+
+function downloadCSV() {
+    const table = document.getElementById('attendanceTable');
+    const rows = table.querySelectorAll('tr:not([style*="display: none"])');
+    const columns = originalData.columns;
+    
+    // Create CSV content
+    let csvContent = '';
+    
+    // Add header row
+    csvContent += columns.map(col => `"${col}"`).join(',') + '\n';
+    
+    // Add data rows (only visible rows)
+    for (let i = 0; i < rows.length; i++) {
+        if (rows[i].style.display === 'none') continue;
+        
+        const cells = rows[i].getElementsByTagName('td');
+        const rowData = [];
+        
+        for (let j = 0; j < cells.length; j++) {
+            const cell = cells[j];
+            let cellText = '';
+            
+            // Get text content, handling badges
+            const badge = cell.querySelector('.badge');
+            if (badge) {
+                cellText = badge.textContent.trim();
+            } else {
+                cellText = cell.textContent.trim();
+            }
+            
+            // Replace quotes and escape
+            cellText = cellText.replace(/"/g, '""');
+            rowData.push(`"${cellText}"`);
+        }
+        
+        csvContent += rowData.join(',') + '\n';
+    }
+    
+    // Create blob and download
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    
+    // Generate filename with date range
+    const startDate = '{{ start_date.isoformat() }}';
+    const endDate = '{{ end_date.isoformat() }}';
+    const classFilter = '{{ class_filter_label }}';
+    const filename = `attendance_${classFilter.replace(/ /g, '_')}_${startDate}_to_${endDate}.csv`;
+    
+    link.setAttribute('href', url);
+    link.setAttribute('download', filename);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    // Ensure all cells have proper data-status attributes
+    const tableBody = document.getElementById('tableBody');
+    if (tableBody) {
+        const rows = tableBody.getElementsByTagName('tr');
+        const columns = originalData.columns;
+        
+        for (let i = 0; i < rows.length; i++) {
+            const cells = rows[i].getElementsByTagName('td');
+            for (let j = 0; j < cells.length; j++) {
+                const cell = cells[j];
+                const columnName = columns[j];
+                
+                // Store status for date columns (not student_name or class_name)
+                if (columnName !== 'student_name' && columnName !== 'class_name') {
+                    if (!cell.hasAttribute('data-status')) {
+                        const badge = cell.querySelector('.badge');
+                        if (badge) {
+                            cell.setAttribute('data-status', badge.textContent.trim().toLowerCase());
+                        } else {
+                            cell.setAttribute('data-status', '');
+                        }
+                    }
+                }
+            }
+        }
+    }
+});
+</script>
+{% endblock %}
+

@@ -1,0 +1,11 @@
+streamlit==1.39.0
+pandas==2.2.3
+plotly==5.24.1
+python-dateutil==2.9.0.post0
+bcrypt==4.2.0
+typing_extensions==4.12.2
+supabase>=2.0.0
+psycopg2-binary>=2.9.0
+flask>=3.0.0
+Werkzeug==3.0.1
+gunicorn==22.0.0
